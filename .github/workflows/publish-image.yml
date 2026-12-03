@@ -1,8 +1,9 @@
 # Builds, publishes and attests the image of one release. Run it on the release tag, after publishing that tag's
 # GitHub Release:
 #
-#   gh workflow run publish-image.yml --ref vX.Y.Z
+#   gh workflow run publish-image.yml --ref phala-vX.Y.Z
 #
+# Release tags are phala-vX.Y.Z (plain vX.Y.Z tags belong to the upstream project); the image version is vX.Y.Z.
 # It builds once on a GitHub-hosted runner, checks the result, pushes ghcr.io/phala-network/kev:vX.Y.Z and
 # attests that digest's build provenance. A run on any other ref stops before building. The attestation is
 # stored with the repository, not in the registry. The GPU check needs a GPU
@@ -20,7 +21,6 @@ concurrency:
 
 env:
   IMAGE: ghcr.io/phala-network/kev
-  VERSION: ${{ github.ref_name }}
 
 jobs:
   publish:
@@ -36,14 +36,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REF_TYPE: ${{ github.ref_type }}
+          TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          if [[ "$REF_TYPE" != "tag" || ! "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::Run this on a vMAJOR.MINOR.PATCH tag: gh workflow run publish-image.yml --ref <tag>"; exit 1
+          if [[ "$REF_TYPE" != "tag" || ! "$TAG" =~ ^phala-(v[0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            echo "::error::Run this on a phala-vMAJOR.MINOR.PATCH tag: gh workflow run publish-image.yml --ref <tag>"; exit 1
           fi
-          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$VERSION" |
+          echo "VERSION=${BASH_REMATCH[1]}" >> "$GITHUB_ENV"
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" |
             jq -e '.draft == false and .published_at != null' >/dev/null ||
-            { echo "::error::Publish the GitHub Release for $VERSION first"; exit 1; }
+            { echo "::error::Publish the GitHub Release for $TAG first"; exit 1; }
 
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:

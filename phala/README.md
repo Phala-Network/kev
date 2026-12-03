@@ -43,10 +43,11 @@ The build has no credentials and includes no model weights.
 ## Build and publish the image in CI
 
 `.github/workflows/publish-image.yml` is the only way an image version is
-published. After the tag and its GitHub Release are published, run it on the tag:
+published. Release tags are `phala-vX.Y.Z`; the image version is `vX.Y.Z`. After
+the tag and its GitHub Release are published, run it on the tag:
 
 ```sh
-gh workflow run publish-image.yml --ref vX.Y.Z
+gh workflow run publish-image.yml --ref phala-vX.Y.Z
 ```
 
 It runs the build above on a GitHub-hosted runner, runs the three checks that
