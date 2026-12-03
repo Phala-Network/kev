@@ -17,8 +17,9 @@ All runtime code and dependencies are installed at build time.
 
 ## Build and qualify
 
-From the root of a clean archive of the released `Phala-Network/kev` commit,
-on the authorized Linux/amd64 Docker builder:
+The published image is built by CI (see "Build and publish the image in CI"
+below); do not push one built on another machine. To reproduce the build and
+its checks locally, from the root of a clean archive of the released commit:
 
 ```sh
 docker build -f phala/Dockerfile --pull --platform linux/amd64 --build-arg SOURCE_REVISION=COMMIT --build-arg VERSION=v0.1.1 -t ghcr.io/phala-network/kev:v0.1.1 .
@@ -39,25 +40,27 @@ fork commit used as the build context. Do not rebuild from an upstream download 
 use a deployment Compose commit as runtime provenance. Deploy only a tag-plus-digest reference.
 The build has no credentials and includes no model weights.
 
-## Build the candidate in CI
+## Build and publish the image in CI
 
-`.github/workflows/publish-image.yml` runs the build above on a GitHub-hosted
-runner so that the image's build provenance can be attested, and keeps the image
-that is published identical to the one that was qualified.
+`.github/workflows/publish-image.yml` is the only way an image version is
+published. After the tag and its GitHub Release are published, run it on the tag:
 
-1. Run the workflow on the source commit with `label_version` set. It builds
-   once, runs the three checks above that need no GPU, pushes
-   `candidate-<commit12>` and attests that digest.
-2. Run the `--gpu` check and the rest of the qualification against that exact
-   digest, then publish the source tag and Release.
-3. Run the workflow again with `version` and `digest`. It checks that the digest
-   was attested from the tag's commit and is labelled with that version, then
-   gives the same digest the version tag. It does not rebuild.
+```sh
+gh workflow run publish-image.yml --ref vX.Y.Z
+```
+
+It runs the build above on a GitHub-hosted runner, runs the three checks that
+need no GPU, pushes `ghcr.io/phala-network/kev:vX.Y.Z` and attests that digest's
+build provenance. A run on any other ref stops before building, and an existing
+version is never replaced.
 
 ```sh
 gh attestation verify oci://ghcr.io/phala-network/kev@sha256:<digest> \
   -R Phala-Network/kev --deny-self-hosted-runners
 ```
+
+Run the `--gpu` check against the published digest. If it fails, fix the source
+and release a new version; do not deploy the failed one.
 
 ## Model artifacts and launch
 
